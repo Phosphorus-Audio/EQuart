@@ -13,6 +13,7 @@ impl EquartEditor {
 
     pub(crate) fn clear_selection(&mut self) {
         self.end_band_drag();
+        self.end_pitch_target_drag();
         self.picked = [false; crate::band::BAND_COUNT];
         self.selected = None;
         self.selected_region = None;

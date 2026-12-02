@@ -91,6 +91,7 @@ pub struct EquartEditor {
     /// selection box (start, current)
     pub(crate) marquee: Option<(Pos2, Pos2)>,
     pub(crate) drag: Option<spectrum::BandDrag>,
+    pitch_target_drag: Option<spectrum::pitch_target::PitchTargetDrag>,
     /// leftover wheel delta for trackpad slope steps
     pub(crate) slope_wheel: f32,
     /// hover alpha for left/right dB axes
@@ -167,6 +168,7 @@ impl EquartEditor {
             picked: [false; crate::band::BAND_COUNT],
             marquee: None,
             drag: None,
+            pitch_target_drag: None,
             slope_wheel: 0.0,
             axis_glow: [0.0; 2],
             accent_shown: theme.panel.accent,
@@ -238,6 +240,7 @@ impl EquartEditor {
 
 impl Drop for EquartEditor {
     fn drop(&mut self) {
+        self.end_pitch_target_drag();
         self.telemetry.set_delta_region(None);
         self.telemetry.set_region_dynamics_monitor(None);
         self.telemetry.set_audition(None);
@@ -260,6 +263,7 @@ impl NiceEguiApp for EquartEditor {
 
     fn editor_closed(&mut self) {
         self.end_band_drag();
+        self.end_pitch_target_drag();
         self.meter_smoothed_peak = 0.0;
         self.held_delta = None;
         self.held_audition = None;
@@ -314,6 +318,7 @@ impl NiceEguiApp for EquartEditor {
             || self.about.is_animating(ui.input(|input| input.time), animation::speed(ui.ctx()))
             || self.conversion_dialog.is_some()
             || self.drag.is_some()
+            || self.pitch_target_drag.is_some()
             || self.marquee.is_some()
             || self.held_delta.is_some()
             || audition.is_some();

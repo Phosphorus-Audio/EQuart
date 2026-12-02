@@ -20,6 +20,7 @@ mod keys;
 mod meter;
 mod panel_motion;
 mod phase;
+pub(super) mod pitch_target;
 mod plot;
 mod response;
 mod settings;
@@ -134,6 +135,7 @@ impl EquartEditor {
         let piano_key_fade = layout.piano_key_fade;
 
         if bypass {
+            self.end_pitch_target_drag();
             // fade edges before watermark
             edge_fade(&p, outer, canvas, plot.rect);
             draw_axis_labels(
@@ -204,6 +206,7 @@ impl EquartEditor {
         let regions: [RegionControl; REGION_COUNT] =
             std::array::from_fn(|index| self.params.regions[index].control());
         self.draw_regions(ui, &plot, &regions);
+        self.draw_pitch_target(ui, &plot);
 
         let now = ui.input(|input| input.time);
         let listening = self.audition_target(now);
