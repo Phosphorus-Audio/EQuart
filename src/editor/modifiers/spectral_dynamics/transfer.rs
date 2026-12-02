@@ -172,6 +172,11 @@ impl EquartEditor {
             self.curve_points(ui, &painter, plot, index, control, accent, scale);
         }
 
+        help::hint(
+            &graph,
+            "Transfer curve",
+            "Shows how detector input maps to output level. Scroll to zoom or right-click to add a point.",
+        );
         if let Some(position) = graph.hover_pos() {
             let input = scale.point(plot, position).input;
             let hint = if has_applied_overlay {
@@ -241,7 +246,11 @@ impl EquartEditor {
                 changed.set(slot, point);
                 bank.edit(index, changed);
             }
-            handle.on_hover_text("Drag to bend this segment");
+            help::tooltip(
+                handle,
+                "Curve bend",
+                "Drag to change the shape of this curve segment.",
+            );
         }
 
         for (slot, &point) in curve.points().iter().enumerate() {

@@ -136,7 +136,17 @@ pub(in crate::editor) fn panel_actions(
             close_tooltip(ui, &response);
             response
         } else {
-            response.on_hover_text(label)
+            help::tooltip(
+                response,
+                label,
+                match glyph {
+                    Glyph::Listen => {
+                        "Hold to hear only the selected band or region. You can also Alt-drag an EQ band to audition it."
+                    }
+                    Glyph::Add => "Open the modifier picker for this band or region.",
+                    _ => label,
+                },
+            )
         };
         let p = ui.painter();
         let hover = if enabled {

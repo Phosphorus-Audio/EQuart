@@ -108,6 +108,7 @@ impl SpectrumPreferences {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct LayoutPreferences {
+    pub(crate) help_enabled: bool,
     pub(crate) meter_visible: bool,
     pub(crate) meter_fade: bool,
     pub(crate) meter_peak_hold: bool,
@@ -155,6 +156,7 @@ impl AnimationSpeed {
 impl Default for LayoutPreferences {
     fn default() -> Self {
         Self {
+            help_enabled: true,
             meter_visible: true,
             meter_fade: true,
             meter_peak_hold: true,
@@ -573,6 +575,7 @@ mod tests {
                 },
             },
             layout: LayoutPreferences {
+                help_enabled: true,
                 meter_visible: false,
                 meter_fade: false,
                 meter_peak_hold: false,

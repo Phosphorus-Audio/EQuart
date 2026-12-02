@@ -57,8 +57,12 @@ impl EquartEditor {
 
                 column(ui, 120.0, |ui| {
                     ui.colored_label(accent, format!("Gain {offset:+.1} dB"));
-                    self.dynamic_number(ui, &setter, "Attack", &dynamic.attack, 0.2);
-                    self.dynamic_number(ui, &setter, "Release", &dynamic.release, 0.5);
+                    self.dynamic_number(
+                        ui, &setter, ("Attack", "How quickly dynamic gain responds when the detector crosses the threshold."), &dynamic.attack, 0.2,
+                    );
+                    self.dynamic_number(
+                        ui, &setter, ("Release", "How quickly gain returns to its baseline once the detector stops triggering."), &dynamic.release, 0.5,
+                    );
                 });
 
                 for (name, enabled, range, ratio) in [
@@ -67,11 +71,22 @@ impl EquartEditor {
                 ] {
                     column(ui, 98.0, |ui| {
                         let mut on = enabled.value();
-                        if ui.checkbox(&mut on, name).changed() {
+                        let checkbox = ui.checkbox(&mut on, name);
+                        let text = if name == "Above" {
+                            "Apply dynamic gain when the detector level is above the threshold."
+                        } else {
+                            "Apply dynamic gain when the detector level is below the threshold."
+                        };
+                        help::hint(&checkbox, name, text);
+                        if checkbox.changed() {
                             self.set(&setter, enabled, on);
                         }
-                        self.dynamic_number(ui, &setter, "Range", range, 0.15);
-                        self.dynamic_number(ui, &setter, "Ratio", ratio, 0.5);
+                        self.dynamic_number(
+                            ui, &setter, ("Range", "Maximum gain change on this side of the threshold. Negative values cut and positive values boost."), range, 0.15,
+                        );
+                        self.dynamic_number(
+                            ui, &setter, ("Ratio", "Sets how quickly the gain approaches Range as the signal moves past the threshold."), ratio, 0.5,
+                        );
                     });
                 }
 
@@ -79,10 +94,12 @@ impl EquartEditor {
                 column(ui, 138.0, |ui| self.detector_controls(ui, &setter, "Relative", &dynamic.relative));
                 column(ui, 139.0, |ui| {
                     ui.strong("Mix");
-                    self.dynamic_number(ui, &setter, "Relative", &dynamic.relative_amount, 0.5)
-                        .on_hover_text("Blend absolute RMS with bandwidth-matched relative level. Equal noise density is −24 dB on the threshold scale.");
-                    self.dynamic_number(ui, &setter, "Onsets", &dynamic.onsets_amount, 0.5)
-                        .on_hover_text("Blend level detection with the positive difference between fast and slow RMS power. Steady signals contribute little onset energy.");
+                    self.dynamic_number(
+                        ui, &setter, ("Relative", "Blends absolute RMS with bandwidth-matched relative level. Equal noise density reads −24 dB on the threshold scale."), &dynamic.relative_amount, 0.5,
+                    );
+                    self.dynamic_number(
+                        ui, &setter, ("Onsets", "Blends level detection with transient detection. Steady signals contribute little onset energy."), &dynamic.onsets_amount, 0.5,
+                    );
                     if !band.kind.value().has_gain() {
                         ui.small("This filter has no Gain");
                     }
@@ -116,10 +133,15 @@ impl EquartEditor {
                         self.set(setter, &params.input, source);
                     }
                     if source == DetectorInput::Sidechain {
-                        choice.on_hover_text("Route the host's sidechain bus to this detector. Without a sidechain bus, the modifier releases to 0 dB when this input is needed.");
+                        help::tooltip(choice, "Sidechain", "Use the host's sidechain bus for detection. If the input is missing, dynamic gain releases to 0 dB.");
                     }
                 }
             });
+        help::hint(
+            &combo.response,
+            "Detector input",
+            "Choose between the plugin input and the host's external sidechain.",
+        );
 
         if let Some(source) = crate::editor::menu::wheel_choice(
             &combo.response,
@@ -159,6 +181,13 @@ impl EquartEditor {
                     }
                 }
             });
+        let text = match mode {
+            DetectorMode::Follow => "The detector filter follows the EQ band frequency and Q.",
+            DetectorMode::Free => "Set a separate frequency and Q for the detector.",
+            DetectorMode::Broadband => "Detect the full input signal.",
+            DetectorMode::BandShape => "Use the EQ band's filter shape for detection.",
+        };
+        help::hint(&combo.response, "Detector filter", text);
 
         if let Some(choice) =
             crate::editor::menu::wheel_choice(&combo.response, combo.inner.is_none(), mode, &modes)
@@ -167,8 +196,12 @@ impl EquartEditor {
         }
 
         ui.add_enabled_ui(mode == DetectorMode::Free, |ui| {
-            self.dynamic_number(ui, setter, "Freq", &params.frequency, 2.0);
-            self.dynamic_number(ui, setter, "Q", &params.q, 0.02);
+            self.dynamic_number(
+                ui, setter, ("Freq", "Center frequency of the detector filter in Free mode."), &params.frequency, 2.0,
+            );
+            self.dynamic_number(
+                ui, setter, ("Q", "Selectivity of the detector filter in Free mode. Higher Q listens to a narrower band."), &params.q, 0.02,
+            );
         });
     }
 }

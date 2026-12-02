@@ -17,11 +17,11 @@ impl EquartEditor {
         param: &EnumParam<T>,
         choices: &[T],
         label: impl Fn(T) -> &'static str,
-    ) {
+    ) -> Response {
         let combo = egui::ComboBox::from_id_salt(param.name())
             .width(ui.available_width())
             .wrap_mode(egui::TextWrapMode::Extend);
-        self.modifier_choice(ui, combo, setter, param, choices, label);
+        self.modifier_choice(ui, combo, setter, param, choices, label)
     }
 
     pub(super) fn lock_mapping_references(&self, setter: &ParamSetter<'_>, band: &BandParams) {
@@ -132,7 +132,8 @@ impl EquartEditor {
                         })
                         .collect::<Vec<_>>();
                     ui.small("Source");
-                    self.modulation_choice(ui, &setter, &mapping.source, &choices, Target::label);
+                    let source = self.modulation_choice(ui, &setter, &mapping.source, &choices, Target::label);
+                    help::hint(&source, "Mapping source", "The band parameter that drives this mapping.");
 
                     let choices = Target::ALL
                         .into_iter()
@@ -142,9 +143,12 @@ impl EquartEditor {
                         })
                         .collect::<Vec<_>>();
                     ui.small("Target");
-                    self.modulation_choice(ui, &setter, &mapping.target, &choices, Target::label);
+                    let target = self.modulation_choice(ui, &setter, &mapping.target, &choices, Target::label);
+                    help::hint(&target, "Mapping target", "The band parameter that changes as the source moves.");
                     let response =
-                        self.dynamic_number(ui, &setter, "Strength", &mapping.strength, 0.01);
+                        self.dynamic_number(
+                            ui, &setter, ("Strength", "Sets how much the target changes as the source moves. Negative values invert the mapping."), &mapping.strength, 0.01,
+                        );
                     if response.double_clicked() {
                         self.set(&setter, &mapping.strength, 0.0);
                     }
@@ -190,7 +194,9 @@ impl EquartEditor {
                             control.source.value(band),
                         );
                     }
-                    self.dynamic_number(ui, &setter, "Ref", mapping.reference(control.source), 0.1);
+                    self.dynamic_number(
+                        ui, &setter, ("Ref", "Source baseline where the mapping applies no offset."), mapping.reference(control.source), 0.1,
+                    );
                 });
             },
         );
@@ -237,10 +243,14 @@ impl EquartEditor {
                     }
                 });
                 column(ui, CONTROL_WIDTH, |ui| {
-                    self.modulation_choice(ui, &setter, &params.target, &targets, Target::label);
-                    self.modulation_choice(ui, &setter, &params.wave, &Wave::ALL, |wave| Wave::variants()[wave.to_index()]);
+                    let target = self.modulation_choice(ui, &setter, &params.target, &targets, Target::label);
+                    help::hint(&target, "LFO target", "Choose the EQ parameter the LFO moves.");
+                    let wave = self.modulation_choice(ui, &setter, &params.wave, &Wave::ALL, |wave| Wave::variants()[wave.to_index()]);
+                    help::hint(&wave, "LFO waveform", "Sets the shape of the modulation over each cycle.");
                     let speed = if control.target == Target::Q { 0.02 } else { 0.1 };
-                    self.dynamic_number(ui, &setter, "Depth", params.depth(control.target), speed);
+                    self.dynamic_number(
+                        ui, &setter, ("Depth", "Amount of modulation applied to the selected target."), params.depth(control.target), speed,
+                    );
                     if !targets.contains(&control.target) {
                         ui.small("Target unavailable for this filter");
                     }
@@ -248,28 +258,37 @@ impl EquartEditor {
                 column(ui, CONTROL_WIDTH, |ui| {
                     let mode = if control.sync { "Sync" } else { "Free" };
                     let mode_button = control_button(ui, mode);
-                    if ui.add(mode_button).on_hover_text("Switch between tempo sync and Hertz").clicked() {
+                    let mode = ui.add(mode_button);
+                    if help::tooltip(mode, "LFO rate mode", "Switch between host tempo sync and a free-running rate in Hz.").clicked() {
                         self.set(&setter, &params.sync, !control.sync);
                     }
                     if control.sync {
-                        self.modulation_choice(ui, &setter, &params.division, &Division::ALL, |d| Division::variants()[d.to_index()]);
+                        let division = self.modulation_choice(ui, &setter, &params.division, &Division::ALL, |d| Division::variants()[d.to_index()]);
+                        help::hint(&division, "LFO division", "Sets the duration of one LFO cycle in musical time.");
                     } else {
-                        self.dynamic_number(ui, &setter, "Rate", &params.rate, 0.02);
+                        self.dynamic_number(
+                            ui, &setter, ("Rate", "Number of LFO cycles per second in Hz mode."), &params.rate, 0.02,
+                        );
                     }
                     let timing_button = control_button(ui, "Phase & timing");
                     egui::containers::menu::MenuButton::from_button(timing_button).ui(ui, |ui| {
-                        self.dynamic_number(ui, &setter, "Phase", &params.phase, 1.0);
-                        for (param, label) in [
-                            (&params.unipolar, "Unipolar"),
-                            (&params.transport, "Transport phase"),
+                        self.dynamic_number(
+                            ui, &setter, ("Phase", "Offsets the starting position within the LFO cycle."), &params.phase, 1.0,
+                        );
+                        for (param, label, text) in [
+                            (&params.unipolar, "Unipolar", "Keep modulation on one side of the base value."),
+                            (&params.transport, "Transport phase", "Align the LFO phase with the host transport position."),
                         ] {
                             let mut enabled = param.value();
-                            if ui.checkbox(&mut enabled, label).changed() {
+                            let checkbox = ui.checkbox(&mut enabled, label);
+                            help::hint(&checkbox, label, text);
+                            if checkbox.changed() {
                                 self.set(&setter, param, enabled);
                             }
                         }
                         if control.sync {
-                            self.pitch_choice(ui, &setter, &params.timing, &Timing::ALL, |t| Timing::variants()[t.to_index()]);
+                            let timing = self.pitch_choice(ui, &setter, &params.timing, &Timing::ALL, |t| Timing::variants()[t.to_index()]);
+                            help::hint(&timing, "LFO timing", "Choose straight, dotted, or triplet timing for the selected division.");
                         }
                     });
                 });

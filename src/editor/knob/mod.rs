@@ -274,6 +274,22 @@ pub(crate) fn knob(
             .on_hover_cursor(egui::CursorIcon::Grab)
     };
 
+    let (title, details) = match mode {
+        KnobMode::ReadOnly(_) => (
+            "Tracked frequency",
+            "f0lock sets this frequency from the detected pitch.",
+        ),
+        KnobMode::Metered(_) => (
+            "Threshold knob",
+            "Sets the detector level where dynamic gain starts. Hold Shift while dragging or scrolling for fine adjustments. Double-click to reset.",
+        ),
+        _ => (
+            "Knob",
+            "Drag, scroll, or use arrow keys. Hold Shift to fine-tune. Double-click or Ctrl/Cmd-click to reset. Right-click to type a value.",
+        ),
+    };
+    super::help::hint(&response, title, details);
+
     #[cfg(target_os = "windows")]
     if !read_only && response.is_pointer_button_down_on() && ui.input(|i| i.pointer.primary_pressed())
     {

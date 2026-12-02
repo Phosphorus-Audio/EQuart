@@ -64,6 +64,14 @@ pub(super) fn spectrum_ticks(floor: f32) -> [f32; 4] {
     [0.0, -step, -step * 2.0, -floor]
 }
 
+pub(in crate::editor) fn spectrum_heading(
+    painter: &egui::Painter,
+    range: f32,
+    ink: Color32,
+) -> Arc<egui::Galley> {
+    painter.layout_no_wrap(format!("{range:.0} dBFS"), FontId::proportional(10.0), ink)
+}
+
 pub(super) fn draw_grid_lines(p: &egui::Painter, plot: &Plot, outer: Rect) {
     let colors = theme::current(p.ctx()).grid;
     let top = outer.top();
@@ -134,13 +142,12 @@ pub(super) fn draw_axis_labels(
         text.muted,
     );
 
-    p.text(
-        Pos2::new(plot.rect.right(), outer.top() + 18.0),
-        egui::Align2::RIGHT_CENTER,
-        format!("{:.0} dBFS", plot.spectrum_range),
-        FontId::proportional(10.0),
-        text.muted,
-    );
+    let heading = spectrum_heading(p, plot.spectrum_range, text.muted);
+    let anchor = Pos2::new(plot.rect.right(), outer.top() + 18.0);
+    let heading_pos = egui::Align2::RIGHT_CENTER
+        .anchor_size(anchor, heading.size())
+        .min;
+    p.galley(heading_pos, heading, text.muted);
 
     for (hz, labelled) in frequency_ticks(plot.max_hz) {
         if !labelled {

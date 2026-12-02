@@ -31,6 +31,7 @@ use backdrop::{ease_glow, edge_fade, soft_wash};
 pub(crate) use band_input::{BandDrag, cut_handle_q, cut_handle_y};
 use band_input::{cut_handle_db, cut_q, follow, key_hz};
 pub(super) use fill::gradient_fill;
+pub(super) use grid::spectrum_heading;
 use grid::{draw_axis_labels, draw_grid_lines};
 use keys::{draw_key_markers, draw_keys, note_at, note_hz};
 pub(crate) use plot::Plot;
@@ -198,11 +199,59 @@ impl EquartEditor {
             }
         }
 
+        // find nearest band dot within 16px
+        let point_at = |position: Pos2| {
+            markers
+                .iter()
+                .map(|&(i, point)| (i, point.distance(position)))
+                .filter(|(_, distance)| *distance <= 16.0)
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+                .map(|(i, _)| i)
+        };
         let response = ui.interact(
             plot.rect,
             ui.make_persistent_id("eq-plot"),
             Sense::click_and_drag(),
         );
+        if let Some(pointer) = response.hover_pos() {
+            let (title, text) = match point_at(pointer) {
+                Some(index) if !controls[index].enabled => (
+                    "EQ band",
+                    "Click to select this band. Alt-click to enable it.",
+                ),
+                Some(index) if controls[index].pitch.enabled && controls[index].kind.is_cut() => (
+                    "Tracked EQ cut",
+                    "f0lock sets the cutoff. Scroll to set the slope. Alt-drag to audition, or Alt-click to bypass the band.",
+                ),
+                Some(index) if controls[index].kind.is_cut() => (
+                    "EQ cut",
+                    "Drag horizontally for cutoff or scroll for slope. Shift-drag to fine-tune. Alt-drag to audition, or Alt-click to bypass.",
+                ),
+                Some(index) if controls[index].pitch.enabled && controls[index].kind.has_gain() => {
+                    (
+                        "Tracked EQ band",
+                        "f0lock sets the frequency. Drag vertically for gain. Shift-drag to fine-tune. Alt-drag to audition, or Alt-click to bypass.",
+                    )
+                }
+                Some(index) if controls[index].pitch.enabled => (
+                    "Tracked EQ band",
+                    "f0lock sets the frequency. Alt-drag to audition, or Alt-click to bypass the band.",
+                ),
+                Some(index) if controls[index].kind.has_gain() => (
+                    "EQ band",
+                    "Drag for frequency and gain. Shift-drag to fine-tune. Alt-drag to audition, or Alt-click to bypass.",
+                ),
+                Some(_) => (
+                    "EQ band",
+                    "Drag to set the frequency. Shift-drag to fine-tune. Alt-drag to audition, or Alt-click to bypass.",
+                ),
+                None => (
+                    "Spectrum",
+                    "Double-click to add an EQ band. Right-click for band and region options.",
+                ),
+            };
+            help::hint(&response, title, text);
+        }
         let regions: [RegionControl; REGION_COUNT] =
             std::array::from_fn(|index| self.params.regions[index].control());
         self.draw_regions(ui, &plot, &regions);
@@ -234,16 +283,6 @@ impl EquartEditor {
             };
             listen_range(&p, &plot, &control, color, echoes[index]);
         }
-
-        // find nearest band dot within 16px
-        let point_at = |position: Pos2| {
-            markers
-                .iter()
-                .map(|&(i, point)| (i, point.distance(position)))
-                .filter(|(_, distance)| *distance <= 16.0)
-                .min_by(|a, b| a.1.total_cmp(&b.1))
-                .map(|(i, _)| i)
-        };
 
         let pointer = response.interact_pointer_pos();
         let nearest = pointer.and_then(point_at);

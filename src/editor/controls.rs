@@ -64,16 +64,16 @@ impl EquartEditor {
             )
         };
 
-        if icon_button(
+        let bypass = icon_button(
             ui,
             ("footer-bypass", 0),
             row(FOOTER_BUTTONS[0]),
             icons::Glyph::Bypass,
             self.params.global.bypass.value(),
             RED,
-        )
-        .clicked()
-        {
+        );
+        help::hint(&bypass, "Bypass", "Click to toggle processing for the entire plugin.");
+        if bypass.clicked() {
             self.set(
                 &setter,
                 &self.params.global.bypass,
@@ -89,6 +89,7 @@ impl EquartEditor {
             false,
             accent,
         );
+        help::hint(&scale, "UI scale", "Change the size of the plugin interface.");
         let now = ui.input(|i| i.time);
 
         let mut scale_life = self.scale;
@@ -121,6 +122,7 @@ impl EquartEditor {
             self.settings_card_is_up(),
             accent,
         );
+        help::hint(&options, "Settings", "Open the processing and analyzer settings.");
         let mut card_life = self.settings;
         if options.clicked() {
             self.preset.release(now);
@@ -217,8 +219,8 @@ impl EquartEditor {
             icons::Glyph::Theme,
             self.theme_open,
             accent,
-        )
-        .on_hover_text("Theme");
+        );
+        let theme = help::tooltip(theme, "Theme", "Change the interface colors and theme.");
 
         if theme.clicked() && !self.theme_open {
             self.layout.release(now);
@@ -234,8 +236,8 @@ impl EquartEditor {
             icons::Glyph::Layout,
             self.layout.is_up(),
             accent,
-        )
-        .on_hover_text("Layout");
+        );
+        let layout = help::tooltip(layout, "Layout", "Show or hide elements such as the meter and piano keys.");
 
         let mut life = self.layout;
 

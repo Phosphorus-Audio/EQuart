@@ -29,6 +29,7 @@ mod wheel;
 
 mod controls;
 mod dial;
+mod help;
 mod history;
 mod icons;
 mod knob;

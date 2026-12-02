@@ -82,6 +82,7 @@ impl EquartEditor {
                         Sense::click_and_drag(),
                     )
                     .on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
+                help::hint(&edge_resp, "Spectral region edge", "Drag to resize the region.");
 
                 if edge_resp.clicked() || edge_resp.drag_started() {
                     self.select_region(index);
@@ -124,6 +125,7 @@ impl EquartEditor {
                     Sense::click_and_drag(),
                 )
                 .on_hover_cursor(egui::CursorIcon::PointingHand);
+            help::hint(&button, "Spectral region", "Click to select the region. Drag to move it.");
 
             if button.dragged() {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);

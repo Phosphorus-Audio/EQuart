@@ -84,6 +84,11 @@ impl EquartEditor {
                 let response = ui
                     .interact(gain_area, id, Sense::drag())
                     .on_hover_and_drag_cursor(egui::CursorIcon::ResizeVertical);
+                help::hint(
+                    &response,
+                    "Output meter",
+                    "Shows the output peak level in dBFS. Drag vertically to adjust output gain. Double-click or Ctrl/Cmd-click to reset to 0 dB.",
+                );
                 pressing = response.dragged_by(egui::PointerButton::Primary);
 
                 if response.drag_started_by(egui::PointerButton::Primary) {
@@ -154,8 +159,12 @@ impl EquartEditor {
             let readout_peak = if layout.meter_peak_hold {
                 let response = ui
                     .interact(head, id.with("peak-hold"), Sense::click())
-                    .on_hover_cursor(egui::CursorIcon::PointingHand)
-                    .on_hover_text("Click to reset the maximum output peak");
+                    .on_hover_cursor(egui::CursorIcon::PointingHand);
+                let response = help::tooltip(
+                    response,
+                    "Output peak hold",
+                    "Shows the highest output peak since the last reset. Click to clear the held peak.",
+                );
 
                 if response.clicked() {
                     self.telemetry.clear_output_max();

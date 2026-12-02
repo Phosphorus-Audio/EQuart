@@ -393,31 +393,40 @@ impl EquartEditor {
             |ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(COLUMN_GAP, 4.0);
                 column(ui, 145.0, |ui| {
-                    self.dynamic_number(ui, &setter, "Depth", &res.depth, 0.1)
-                        .on_hover_text("Maximum cut per peak. Set region Gain to 0 dB for resonance suppression alone.");
-                    self.dynamic_number(ui, &setter, "Prominence", &res.threshold, 0.1)
-                        .on_hover_text("Minimum contrast above neighboring frequencies to trigger reduction.");
-                    self.dynamic_number(ui, &setter, "Q", &res.q, 0.1)
-                        .on_hover_text("Higher Q narrows each cut.");
-                    self.dynamic_number(ui, &setter, "Ratio", &res.ratio, 1.0)
-                        .on_hover_text("Suppression slope applied to excess above Prominence.");
+                    self.dynamic_number(
+                        ui, &setter, ("Depth", "Maximum cut per resonance peak."), &res.depth, 0.1,
+                    );
+                    self.dynamic_number(
+                        ui, &setter, ("Prominence", "Minimum contrast above neighboring frequencies before suppression begins."), &res.threshold, 0.1,
+                    );
+                    self.dynamic_number(
+                        ui, &setter, ("Q", "Higher Q narrows each resonance cut."), &res.q, 0.1,
+                    );
+                    self.dynamic_number(
+                        ui, &setter, ("Ratio", "Sets how strongly peaks above Prominence are suppressed."), &res.ratio, 1.0,
+                    );
                 });
 
                 column(ui, 140.0, |ui| {
-                    self.dynamic_number(ui, &setter, "Attack", &res.attack, 0.25)
-                        .on_hover_text("How fast cuts react to new resonances.");
-                    self.dynamic_number(ui, &setter, "Release", &res.release, 1.0)
-                        .on_hover_text("How fast cuts recover after a resonance drops.");
-                    self.dynamic_number(ui, &setter, "Smooth", &res.smooth, 1.0)
-                        .on_hover_text("Background window width: low targets sharp spikes, high catches wider mud.");
+                    self.dynamic_number(
+                        ui, &setter, ("Attack", "How quickly cuts respond to new resonances."), &res.attack, 0.25,
+                    );
+                    self.dynamic_number(
+                        ui, &setter, ("Release", "How quickly cuts recover after a resonance drops."), &res.release, 1.0,
+                    );
+                    self.dynamic_number(
+                        ui, &setter, ("Smooth", "Sets the background window width. Lower values target sharp spikes. Higher values catch wider resonances."), &res.smooth, 1.0,
+                    );
                 });
 
                 column(ui, 140.0, |ui| {
-                    self.dynamic_number(ui, &setter, "Link", &res.stereo_link, 1.0)
-                        .on_hover_text("Stereo link: 100% links L/R, lower values suppress single-channel resonances.");
+                    self.dynamic_number(
+                        ui, &setter, ("Link", "At 100%, both channels share suppression. Lower values allow independent cuts."), &res.stereo_link, 1.0,
+                    );
 
-                    self.dynamic_number(ui, &setter, "Bias", &res.bias, 1.0)
-                        .on_hover_text("Frequency sensitivity tilt: negative favors lows, positive favors highs.");
+                    self.dynamic_number(
+                        ui, &setter, ("Bias", "Tilts detection sensitivity. Negative favors lows and positive favors highs."), &res.bias, 1.0,
+                    );
 
                     let control = region.control();
 
@@ -441,7 +450,7 @@ impl EquartEditor {
                             && ui.input(|i| i.focused && i.pointer.primary_down());
 
                         if !held {
-                            button.on_hover_text("Hold to hear what this region's Resonance removes.");
+                            help::tooltip(button, "Resonance delta", "Hold to hear what Resonance removes from the signal.");
                         }
 
                         if !active {
@@ -510,10 +519,9 @@ impl EquartEditor {
                         &pitch.detection,
                         "Smooths note changes. The band holds its last frequency when detection is lost.",
                     );
-                    self.dynamic_number(ui, &setter, "Multiplier", &pitch.multiplier, 0.01)
-                        .on_hover_text(
-                            "Sets the band frequency to the detected fundamental times this value.",
-                        );
+                    self.dynamic_number(
+                        ui, &setter, ("Multiplier", "Multiplies the detected fundamental to set the band frequency."), &pitch.multiplier, 0.01,
+                    );
                 });
                 column(ui, 145.0, |ui| {
                     self.pitch_target_controls(ui, &setter, &pitch.detection);
@@ -528,19 +536,29 @@ impl EquartEditor {
         setter: &ParamSetter<'_>,
         detection: &PitchDetectionParams,
     ) {
-        self.pitch_choice(
+        let algorithm = self.pitch_choice(
             ui,
             setter,
             &detection.algorithm,
             &DetectionMode::ALL,
             DetectionMode::label,
         );
-        self.pitch_choice(
+        let profile = self.pitch_choice(
             ui,
             setter,
             &detection.profile,
             &DetectionRange::ALL,
             DetectionRange::label,
+        );
+        help::hint(
+            &algorithm,
+            "Pitch algorithm",
+            "Select which algorithm estimates the fundamental.",
+        );
+        help::hint(
+            &profile,
+            "Detection range",
+            "Choose the pitch range to analyze. Bass focuses the detector on low notes.",
         );
     }
 
@@ -549,15 +567,27 @@ impl EquartEditor {
         ui: &mut egui::Ui,
         setter: &ParamSetter<'_>,
         detection: &PitchDetectionParams,
-        time_help: &str,
+        time_help: &'static str,
     ) {
         ui.strong("Tracking");
-        self.dynamic_number(ui, setter, "Time", &detection.tracking, 0.5)
-            .on_hover_text(time_help);
-        self.dynamic_number(ui, setter, "Gate", &detection.gate, 0.25)
-            .on_hover_text("Minimum detector RMS level.");
-        self.dynamic_number(ui, setter, "Clarity", &detection.clarity, 0.25)
-            .on_hover_text("Minimum pitch confidence.");
+        self.dynamic_number(ui, setter, ("Time", time_help), &detection.tracking, 0.5);
+        self.dynamic_number(
+            ui,
+            setter,
+            (
+                "Gate",
+                "Minimum detector RMS level required for pitch tracking.",
+            ),
+            &detection.gate,
+            0.25,
+        );
+        self.dynamic_number(
+            ui,
+            setter,
+            ("Clarity", "Minimum confidence required to accept a pitch."),
+            &detection.clarity,
+            0.25,
+        );
     }
 
     fn pitch_target_controls(
@@ -567,22 +597,56 @@ impl EquartEditor {
         detection: &PitchDetectionParams,
     ) {
         ui.strong("Target");
-        self.pitch_choice(
+        let target = self.pitch_choice(
             ui,
             setter,
             &detection.target,
             &TargetMode::ALL,
             TargetMode::label,
         );
+        help::hint(
+            &target,
+            "Pitch target",
+            "Auto accepts any pitch in the detector range. Range limits the search. Reference prefers a pitch within a semitone tolerance.",
+        );
         match detection.target.value() {
             TargetMode::Auto => {}
             TargetMode::Range => {
-                self.dynamic_number(ui, setter, "Min", &detection.minimum, 1.0);
-                self.dynamic_number(ui, setter, "Max", &detection.maximum, 1.0);
+                self.dynamic_number(
+                    ui,
+                    setter,
+                    (
+                        "Min",
+                        "Lowest accepted pitch. You can also drag the Min handle on the spectrum.",
+                    ),
+                    &detection.minimum,
+                    1.0,
+                );
+                self.dynamic_number(
+                    ui,
+                    setter,
+                    (
+                        "Max",
+                        "Highest accepted pitch. You can also drag the Max handle on the spectrum.",
+                    ),
+                    &detection.maximum,
+                    1.0,
+                );
             }
             TargetMode::Reference => {
-                self.dynamic_number(ui, setter, "Freq", &detection.reference, 1.0);
-                self.dynamic_number(ui, setter, "Tolerance", &detection.tolerance, 0.1);
+                self.dynamic_number(
+                    ui, setter, ("Freq", "Pitch the detector prefers in Reference mode. Drag Ref on the spectrum to move it."), &detection.reference, 1.0,
+                );
+                self.dynamic_number(
+                    ui,
+                    setter,
+                    (
+                        "Tolerance",
+                        "Allowed distance from the reference, in semitones on either side.",
+                    ),
+                    &detection.tolerance,
+                    0.1,
+                );
             }
         }
     }
@@ -594,9 +658,9 @@ impl EquartEditor {
         param: &EnumParam<T>,
         choices: &[T],
         label: impl Fn(T) -> &'static str,
-    ) {
+    ) -> Response {
         let combo = egui::ComboBox::from_id_salt(param.name()).width(ui.available_width() - 16.0);
-        self.modifier_choice(ui, combo, setter, param, choices, label);
+        self.modifier_choice(ui, combo, setter, param, choices, label)
     }
 
     fn modifier_choice<T: nice_plug::prelude::Enum + Copy + PartialEq + 'static>(
@@ -607,7 +671,7 @@ impl EquartEditor {
         param: &EnumParam<T>,
         choices: &[T],
         label: impl Fn(T) -> &'static str,
-    ) {
+    ) -> Response {
         let current = param.value();
         let combo = combo.selected_text(label(current)).show_ui(ui, |ui| {
             for &choice in choices {
@@ -625,18 +689,20 @@ impl EquartEditor {
         {
             self.set(setter, param, choice);
         }
+        combo.response
     }
 
     fn dynamic_number(
         &self,
         ui: &mut egui::Ui,
         setter: &ParamSetter<'_>,
-        label: &str,
+        (label, description): (&'static str, &'static str),
         param: &FloatParam,
         speed: f32,
     ) -> Response {
         ui.horizontal(|ui| {
-            ui.label(label);
+            let caption = ui.label(label);
+            help::hint(&caption, label, description);
             let mut value = param.value();
             let range = param.range();
             let response = ui
@@ -653,7 +719,7 @@ impl EquartEditor {
             if response.changed() {
                 self.set(setter, param, value);
             }
-            response
+            help::tooltip(response, label, description)
         })
         .inner
     }
@@ -803,7 +869,7 @@ fn modifier_header(
                 Color32::from_white_alpha(20).gamma_multiply(hover),
             );
         }
-        response.on_hover_text(tooltip)
+        help::tooltip(response, "Modifier", tooltip)
     };
     let power = button(
         ui,
@@ -845,10 +911,8 @@ fn modifier_header(
                     "Removes the modifier and keeps its saved settings.",
                 ),
             ] {
-                if menu::row_response(ui, label, None, false, accent)
-                    .on_hover_text(tooltip)
-                    .clicked()
-                {
+                let row = menu::row_response(ui, label, None, false, accent);
+                if help::tooltip(row, label, tooltip).clicked() {
                     ui.close();
                     return Some(action);
                 }

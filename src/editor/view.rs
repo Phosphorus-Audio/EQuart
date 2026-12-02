@@ -80,7 +80,9 @@ impl EquartEditor {
             ui.set_style(ui.ctx().style_of(egui::Theme::Dark));
         }
 
-        animation::install(ui, self.display_preferences.read().layout.animation_speed);
+        let layout = self.display_preferences.read().layout;
+        animation::install(ui, layout.animation_speed);
+        help::begin(ui, layout.help_enabled);
 
         let palette = self.theme;
         let canvas = ui.max_rect();
@@ -159,6 +161,7 @@ impl EquartEditor {
         }
 
         self.footer(ui, footer, &values);
+        self.draw_help(ui, canvas);
         self.axis_dial(ui, canvas);
         self.about_dialog(ui.ctx(), canvas);
         self.show_conversion_dialog(ui.ctx());

@@ -105,6 +105,12 @@ impl EquartEditor {
             .interact(rect, ui.make_persistent_id(id), Sense::click())
             .on_hover_cursor(egui::CursorIcon::PointingHand);
 
+        let (title, text) = match scale {
+            AxisScale::Eq => ("EQ scale", "Click to change the gain range on the plot."),
+            AxisScale::Spectrum => ("Spectrum scale", "Click to change the displayed dBFS range."),
+        };
+        help::hint(&response, title, text);
+
         let target = if response.hovered() {
             if response.is_pointer_button_down_on() {
                 AXIS_PRESS_ALPHA

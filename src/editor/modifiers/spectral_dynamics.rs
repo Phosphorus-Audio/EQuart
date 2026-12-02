@@ -120,14 +120,68 @@ impl EquartEditor {
                 ui.set_width(controls.width());
                 ui.spacing_mut().item_spacing = Vec2::new(6.0, 3.0);
                 if custom {
-                    self.spectral_number(ui, &setter, "Range", &params.range, 0.1);
-                    self.spectral_number(ui, &setter, "Makeup", &params.makeup, 0.1);
+                    self.spectral_number(
+                        ui,
+                        &setter,
+                        (
+                            "Range",
+                            "Limits the maximum gain change this modifier can apply.",
+                        ),
+                        &params.range,
+                        0.1,
+                    );
+                    self.spectral_number(
+                        ui,
+                        &setter,
+                        (
+                            "Makeup",
+                            "Applies a fixed gain offset after the dynamics curve.",
+                        ),
+                        &params.makeup,
+                        0.1,
+                    );
                 } else {
-                    self.spectral_number(ui, &setter, "Threshold", &params.threshold, 0.1);
-                    self.spectral_number(ui, &setter, "Ratio", &params.ratio, 0.04);
+                    self.spectral_number(
+                        ui,
+                        &setter,
+                        (
+                            "Threshold",
+                            "Detector level at which the selected dynamics mode starts acting.",
+                        ),
+                        &params.threshold,
+                        0.1,
+                    );
+                    self.spectral_number(
+                        ui,
+                        &setter,
+                        (
+                            "Ratio",
+                            "Sets the amount of gain change beyond the threshold.",
+                        ),
+                        &params.ratio,
+                        0.04,
+                    );
                 }
-                self.spectral_number(ui, &setter, "Attack", &params.attack, 0.3);
-                self.spectral_number(ui, &setter, "Release", &params.release, 1.0);
+                self.spectral_number(
+                    ui,
+                    &setter,
+                    (
+                        "Attack",
+                        "How quickly gain reacts when the detector triggers.",
+                    ),
+                    &params.attack,
+                    0.3,
+                );
+                self.spectral_number(
+                    ui,
+                    &setter,
+                    (
+                        "Release",
+                        "How quickly gain returns as the detector level falls.",
+                    ),
+                    &params.release,
+                    1.0,
+                );
 
                 let size = Vec2::new(controls.width(), 24.0);
                 let show = if compact { "Expand" } else { "Compact" };
@@ -203,18 +257,24 @@ impl EquartEditor {
                 ],
             )
             .on_disabled_hover_text("Switch to Standard to use the threshold and ratio curve.");
-            self.spectral_number(ui, setter, "Knee", &params.knee, 0.1);
+            self.spectral_number(
+                ui, setter, ("Knee", "Width of the transition around the threshold. Larger values soften the transition."), &params.knee, 0.1,
+            );
         });
         ui.separator();
-        self.settings_choice(
+        let detector = self.settings_choice(
             ui,
             setter,
             "Detector",
             &params.detector,
             [(Detector::Peak, "Peak"), (Detector::Rms, "RMS")],
-        )
-        .on_hover_text("Peak follows transients. RMS follows average energy.");
-        self.settings_choice(
+        );
+        help::tooltip(
+            detector,
+            "Spectral detector",
+            "Peak follows transients. RMS follows average energy.",
+        );
+        let source = self.settings_choice(
             ui,
             setter,
             "Source",
@@ -223,12 +283,43 @@ impl EquartEditor {
                 (DetectorInput::Main, "Region"),
                 (DetectorInput::Sidechain, "Sidechain"),
             ],
-        )
-        .on_hover_text("Detect the region in the main input or the external sidechain.");
+        );
+        help::tooltip(
+            source,
+            "Detector source",
+            "Detect the region in the main input or the external sidechain.",
+        );
         ui.separator();
-        self.spectral_number(ui, setter, "Makeup", &params.makeup, 0.1);
-        self.spectral_number(ui, setter, "Range", &params.range, 0.1);
-        self.spectral_number(ui, setter, "Stereo Link", &params.link, 0.5);
+        self.spectral_number(
+            ui,
+            setter,
+            (
+                "Makeup",
+                "Applies a fixed gain offset after the dynamics curve.",
+            ),
+            &params.makeup,
+            0.1,
+        );
+        self.spectral_number(
+            ui,
+            setter,
+            (
+                "Range",
+                "Limits the maximum gain change this modifier can apply.",
+            ),
+            &params.range,
+            0.1,
+        );
+        self.spectral_number(
+            ui,
+            setter,
+            (
+                "Stereo Link",
+                "Sets how much gain adjustment is shared between the two channels.",
+            ),
+            &params.link,
+            0.5,
+        );
     }
 
     fn settings_choice<T: Enum + Copy + PartialEq + 'static>(
@@ -284,11 +375,11 @@ impl EquartEditor {
         &self,
         ui: &mut egui::Ui,
         setter: &ParamSetter<'_>,
-        label: &str,
+        caption: (&'static str, &'static str),
         param: &FloatParam,
         speed: f32,
     ) {
-        let response = self.dynamic_number(ui, setter, label, param, speed);
+        let response = self.dynamic_number(ui, setter, caption, param, speed);
         if response.clicked() && ui.input(|input| input.modifiers.command) {
             self.set(setter, param, param.default_plain_value());
         }

@@ -61,11 +61,8 @@ impl EquartEditor {
                                 "Preserve the selected harmonics and cut the rest of the region.",
                             ),
                         ] {
-                            if ui
-                                .selectable_label(harmonic.mode.value() == mode, name)
-                                .on_hover_text(help)
-                                .clicked()
-                            {
+                            let response = ui.selectable_label(harmonic.mode.value() == mode, name);
+                            if super::help::tooltip(response, "Harmonic mask", help).clicked() {
                                 self.set(&setter, &harmonic.mode, mode);
                             }
                         }
@@ -77,15 +74,12 @@ impl EquartEditor {
                         ui.label("Harmonics");
                         let number = |ui: &mut egui::Ui, param: &IntParam, label| {
                             let mut value = param.value();
-                            if ui
-                                .add(
+                            let response = ui.add(
                                     egui::DragValue::new(&mut value)
                                         .min_size(number_size)
                                         .range(1..=MAX_HARMONIC as i32),
-                                )
-                                .on_hover_text(label)
-                                .changed()
-                            {
+                                );
+                            if help::tooltip(response, "Harmonics", label).changed() {
                                 self.set(&setter, param, value);
                             }
                         };
@@ -93,28 +87,30 @@ impl EquartEditor {
                         ui.label("–");
                         number(ui, &harmonic.last, "Last harmonic");
                     });
-                    self.dynamic_number(ui, &setter, "Width", &harmonic.width, 0.5)
-                        .on_hover_text(
-                            "Bandwidth as a percentage of the spacing between harmonics.",
-                        );
+                    self.dynamic_number(
+                        ui, &setter, ("Width", "Width of each harmonic as a percentage of the spacing between harmonics."), &harmonic.width, 0.5,
+                    );
                 });
 
                 column(ui, source_width, |ui| {
                     ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
                     ui.strong("Fundamental");
-                    self.pitch_choice(
+                    let fundamental = self.pitch_choice(
                         ui,
                         &setter,
                         &harmonic.source,
                         &[FundamentalSource::Tracked, FundamentalSource::Fixed],
                         FundamentalSource::label,
                     );
+                    help::hint(&fundamental, "Fundamental source", "Tracked follows the detected pitch. Fixed uses the frequency you enter.");
                     match source {
                         FundamentalSource::Tracked => {
                             self.pitch_detection_choices(ui, &setter, detection)
                         }
                         FundamentalSource::Fixed => {
-                            self.dynamic_number(ui, &setter, "Freq", &harmonic.fixed_hz, 1.0);
+                            self.dynamic_number(
+                                ui, &setter, ("Freq", "Fundamental frequency used to place harmonics in Fixed mode."), &harmonic.fixed_hz, 1.0,
+                            );
                         }
                     }
 

@@ -80,6 +80,31 @@ impl Dropdown {
             Sense::click(),
         );
         let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
+        if let Some((title, text)) = match key {
+            COMBO_RESOLUTION => Some((
+                "Resolution",
+                "Higher resolution separates closer frequencies and uses a longer analysis window.",
+            )),
+            COMBO_SMOOTHING => Some((
+                "Smoothing",
+                "Raw shows the FFT bins. Human (ERB) smooths the display with an auditory filter.",
+            )),
+            COMBO_SPEED => Some((
+                "Speed",
+                "Adjust how quickly the displayed spectrum falls as the signal fades.",
+            )),
+            COMBO_HOLD => Some((
+                "Peak hold",
+                "Choose whether to show a separate peak line or use the held peaks as the main trace.",
+            )),
+            COMBO_HEATMAP => Some((
+                "Heatmap",
+                "Show spectrum levels as colors in the selected part of the plot.",
+            )),
+            _ => None,
+        } {
+            help::hint(&response, title, text);
+        }
         if response.clicked() {
             self.open = if self.open == key { 0 } else { key };
         }

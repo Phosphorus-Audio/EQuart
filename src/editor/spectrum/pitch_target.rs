@@ -191,14 +191,22 @@ impl EquartEditor {
                 accent,
             );
 
-            let response = response.on_hover_text(match handle {
-                Handle::Minimum => "Drag to adjust the minimum detection frequency",
-                Handle::Maximum => "Drag to adjust the maximum detection frequency",
-                Handle::Reference => "Drag to adjust the reference frequency",
-                Handle::ToleranceLow | Handle::ToleranceHigh => {
-                    "Drag to adjust tolerance on both sides"
-                }
-            });
+            let (title, text) = match handle {
+                Handle::Minimum => (
+                    "Pitch range",
+                    "Drag to adjust the minimum detection frequency.",
+                ),
+                Handle::Maximum => (
+                    "Pitch range",
+                    "Drag to adjust the maximum detection frequency.",
+                ),
+                Handle::Reference => ("Pitch reference", "Drag to move the reference frequency."),
+                Handle::ToleranceLow | Handle::ToleranceHigh => (
+                    "Pitch tolerance",
+                    "Drag to adjust the allowed distance from the reference, in semitones.",
+                ),
+            };
+            let response = help::tooltip(response, title, text);
 
             let Some(gui) = &self.gui else { continue };
             let setter = gui.param_setter();

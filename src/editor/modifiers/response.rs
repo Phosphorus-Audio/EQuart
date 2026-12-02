@@ -237,16 +237,27 @@ impl EquartEditor {
         let scope_changed = param.scope.value() != control.scope;
 
         ui.small("SCOPE");
-        self.pitch_choice(ui, setter, &param.scope, choices.scopes, |scope| {
+        let scope = self.pitch_choice(ui, setter, &param.scope, choices.scopes, |scope| {
             Scope::variants()[scope.to_index()]
         });
+        help::hint(
+            &scope,
+            "Response scope",
+            "Choose whether the response applies to the whole region or its harmonics.",
+        );
 
         ui.small("SOURCE");
 
         if scope_changed {
             self.set(setter, &param.source, default_source(param.scope.value()));
         } else {
-            self.pitch_choice(ui, setter, &param.source, choices.sources(), Value::label);
+            let source =
+                self.pitch_choice(ui, setter, &param.source, choices.sources(), Value::label);
+            help::hint(
+                &source,
+                "Response source",
+                "The parameter that drives this response.",
+            );
         }
 
         ui.small("TARGET");
@@ -258,7 +269,13 @@ impl EquartEditor {
                 default_target(param.scope.value(), base),
             );
         } else {
-            self.pitch_choice(ui, setter, &param.target, choices.targets(), Value::label);
+            let target =
+                self.pitch_choice(ui, setter, &param.target, choices.targets(), Value::label);
+            help::hint(
+                &target,
+                "Response target",
+                "The parameter that changes as the source moves.",
+            );
         }
 
         if scope_changed || param.source.value() != control.source {
@@ -289,10 +306,24 @@ impl EquartEditor {
         } = *controls;
 
         ui.small("CURVE");
-        self.pitch_choice(ui, setter, &param.curve, &Curve::ALL, |curve| {
+        let curve = self.pitch_choice(ui, setter, &param.curve, &Curve::ALL, |curve| {
             Curve::variants()[curve.to_index()]
         });
-        self.dynamic_number(ui, setter, "Strength", &param.strength, 0.01);
+        help::hint(
+            &curve,
+            "Response curve",
+            "Sets how the source's movement around the reference changes the target.",
+        );
+        self.dynamic_number(
+            ui,
+            setter,
+            (
+                "Strength",
+                "Amount and direction of the parameter change produced by this response.",
+            ),
+            &param.strength,
+            0.01,
+        );
 
         ui.small("REFERENCE");
 
@@ -300,16 +331,19 @@ impl EquartEditor {
         let (min, max) = control.source.limits(rate.max(96_000.0));
         let size = Vec2::new(ui.available_width(), ui.spacing().interact_size.y);
 
-        if ui
-            .add_sized(
-                size,
-                egui::DragValue::new(&mut reference)
-                    .range(min..=max)
-                    .suffix(control.source.unit())
-                    .speed(0.1),
-            )
-            .changed()
-        {
+        let value = ui.add_sized(
+            size,
+            egui::DragValue::new(&mut reference)
+                .range(min..=max)
+                .suffix(control.source.unit())
+                .speed(0.1),
+        );
+        help::hint(
+            &value,
+            "Response reference",
+            "Sets the source value where the response applies no offset.",
+        );
+        if value.changed() {
             self.set(
                 setter,
                 &param.reference,
