@@ -4,6 +4,9 @@ use std::sync::{Arc, OnceLock};
 pub(crate) mod capture;
 #[cfg(feature = "analyzer-profile")]
 pub(crate) mod profile;
+mod smoothing;
+
+use smoothing::Smoothing;
 
 pub const MIN_HZ: f32 = 10.0;
 const MIN_ORDER: usize = 8;
@@ -16,7 +19,7 @@ pub const RESOLUTION_LABELS: [&str; 4] = ["Low", "Medium", "High", "Maximum"];
 pub const DEFAULT_RESOLUTION: u32 = 2;
 
 // Preserve the persisted indices for the default octave and ERB modes.
-pub const SPECTRUM_SMOOTHINGS: [&str; 7] = [
+pub const SPECTRUM_SMOOTHINGS: [&str; 9] = [
     "1/12 Octave",
     "1/2 ERB",
     "1/24 Octave",
@@ -24,6 +27,8 @@ pub const SPECTRUM_SMOOTHINGS: [&str; 7] = [
     "1/3 Octave",
     "1 Octave",
     "1 ERB",
+    "Human (ERB)",
+    "Raw",
 ];
 pub const DEFAULT_SPECTRUM_SMOOTHING: u32 = 1;
 /// Release rate multipliers for the Speed setting, one half-life each time the
@@ -99,10 +104,6 @@ const HOLD_DB_PER_SECOND: f32 = 24.0;
 /// plot quickly instead of hovering over it, while a small residue still eases
 /// down instead of snapping onto the trace.
 const HOLD_DISTANCE_DB: f32 = 30.0;
-
-/// Upper bound on the ERB half-width, in bins, so the smoothing cannot turn a
-/// high tone into a mound wider than the plot can resolve.
-const SMOOTH_ERB_MAX_HALF: f64 = 4.0;
 
 /// Stable indices used by the stored analyzer choices and their menus.
 #[derive(Clone, Copy)]
@@ -260,8 +261,10 @@ pub struct Analyzer {
     fft: Vec<Complex64>,
     scratch: Vec<Complex64>,
     power: Vec<f32>,
+    has_power: bool,
+    smoothed: Vec<f32>,
     cumulative: Vec<f64>,
-    bounds: Vec<(usize, usize)>,
+    smoothing_plan: Arc<Smoothing>,
     /// The tilt table: dB added to each bin before it is displayed.
     tilt: Vec<f32>,
     /// How fast that table rises, in dB per octave. See [`TILTS`].
@@ -274,6 +277,7 @@ impl Analyzer {
     pub fn new(rate: f32) -> Self {
         let transforms = transforms();
         let max_size = 1 << MAX_ORDER;
+        let size = resolution_samples(rate, DEFAULT_RESOLUTION as usize);
         let scratch_size = transforms
             .iter()
             .map(|plan| plan.fft.get_scratch_len())
@@ -287,7 +291,7 @@ impl Analyzer {
             range: crate::params::DEFAULT_SPECTRUM_RANGE as f32,
             frozen: false,
             rate,
-            size: 0,
+            size,
             hop: 0,
             hop_size: 0,
             hop_remainder: 0,
@@ -301,8 +305,10 @@ impl Analyzer {
             fft: vec![Complex64::default(); MAX_SPECTRUM_BINS],
             scratch: vec![Complex64::default(); scratch_size],
             power: vec![0.0; MAX_SPECTRUM_BINS],
+            has_power: false,
+            smoothed: vec![0.0; MAX_SPECTRUM_BINS],
             cumulative: vec![0.0; MAX_SPECTRUM_BINS + 1],
-            bounds: vec![(0, 0); MAX_SPECTRUM_BINS],
+            smoothing_plan: Smoothing::shared(rate, size, DEFAULT_SPECTRUM_SMOOTHING as usize),
             tilt: vec![0.0; MAX_SPECTRUM_BINS],
             tilt_slope: TILTS[DEFAULT_TILT as usize],
             display: vec![INITIAL_DB; MAX_SPECTRUM_BINS],
@@ -328,10 +334,10 @@ impl Analyzer {
     pub(crate) fn apply_settings(&mut self, settings: AnalyzerSettings) {
         self.set_resolution(settings.resolution);
         self.set_speed(settings.speed);
-        self.set_smoothing(settings.smoothing);
         self.set_tilt(settings.tilt);
         self.set_frozen(settings.frozen);
         self.set_range(settings.range);
+        self.set_smoothing(settings.smoothing);
 
         if self.fps != settings.fps {
             self.fps = settings.fps;
@@ -352,6 +358,12 @@ impl Analyzer {
         if self.smoothing != smoothing {
             self.smoothing = smoothing;
             self.configure_smoothing();
+            self.revision = self.revision.wrapping_add(1);
+            self.display.fill(INITIAL_DB);
+            self.hold.fill(INITIAL_DB);
+            if self.has_power {
+                self.update_display(0.0);
+            }
         }
     }
 
@@ -400,6 +412,7 @@ impl Analyzer {
         self.hop_remainder = 0;
         self.dc_input = [0.0; 2];
         self.dc_output = [0.0; 2];
+        self.has_power = false;
         self.display.fill(INITIAL_DB);
         self.hold.fill(INITIAL_DB);
     }
@@ -408,6 +421,7 @@ impl Analyzer {
         self.revision = self.revision.wrapping_add(1);
         self.size = resolution_samples(self.rate, self.resolution);
         self.configure_hop();
+        self.has_power = false;
         self.display.fill(INITIAL_DB);
         self.hold.fill(INITIAL_DB);
         self.configure_tilt();
@@ -429,29 +443,7 @@ impl Analyzer {
     }
 
     fn configure_smoothing(&mut self) {
-        let last = self.size / 2;
-        let bin_hz = f64::from(self.rate) / self.size as f64;
-        let bandwidth = match self.smoothing {
-            2 => 1.0 / 24.0,
-            3 => 1.0 / 6.0,
-            4 => 1.0 / 3.0,
-            5 => 1.0,
-            _ => 1.0 / 12.0,
-        };
-        let ratio = 2.0_f64.powf(bandwidth * 0.5);
-        for (index, bounds) in self.bounds[..=last].iter_mut().enumerate() {
-            let k = index as f64;
-            let (low, high) = match self.smoothing {
-                1 | 6 => {
-                    let fraction = if self.smoothing == 1 { 0.25 } else { 0.5 };
-                    // cap ERB half-width in bins so high-freq tones stay sharp
-                    let half = (fraction * (24.7 / bin_hz + 0.107939 * k)).min(SMOOTH_ERB_MAX_HALF);
-                    ((k - half).max(0.0), k + half)
-                }
-                _ => (k / ratio, k * ratio),
-            };
-            *bounds = (low.round() as usize, (high.round() as usize).min(last) + 1);
-        }
+        self.smoothing_plan = Smoothing::shared(self.rate, self.size, self.smoothing);
     }
 
     pub(crate) fn ingest(&mut self, input: [f32; 2]) {
@@ -523,18 +515,21 @@ impl Analyzer {
 
         #[cfg(feature = "analyzer-profile")]
         drop(fft_timer);
+        self.has_power = true;
+        self.update_display(elapsed);
+    }
+
+    fn update_display(&mut self, elapsed: f32) {
         #[cfg(feature = "analyzer-profile")]
-        let _timer = profile::Timer::new(profile::SMOOTH);
-        for _ in 0..2 {
-            self.cumulative[0] = 0.0;
-            for (i, &value) in power.iter().enumerate() {
-                self.cumulative[i + 1] = self.cumulative[i] + f64::from(value);
-            }
-            for (value, &(start, end)) in power.iter_mut().zip(&self.bounds) {
-                *value =
-                    ((self.cumulative[end] - self.cumulative[start]) / (end - start) as f64) as f32;
-            }
-        }
+        let timer = profile::Timer::new(profile::SMOOTH);
+        let count = self.size / 2 + 1;
+        let power = self.smoothing_plan.apply(
+            &self.power[..count],
+            &mut self.smoothed[..count],
+            &mut self.cumulative[..=count],
+        );
+        #[cfg(feature = "analyzer-profile")]
+        drop(timer);
 
         let speed = SPECTRUM_SPEEDS[self.speed];
         let half_life = 0.15 / (1.1 * speed);

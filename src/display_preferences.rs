@@ -561,7 +561,7 @@ mod tests {
             spectrum: SpectrumPreferences {
                 resolution: 0,
                 speed: 0,
-                smoothing: 0,
+                smoothing: 7,
                 tilt: 0,
                 peak_hold: 0,
                 frame_rate: 0,
@@ -589,6 +589,7 @@ mod tests {
 
         first.reload().unwrap();
         assert_eq!(first.read(), DisplayPreferences::default());
+        assert_eq!(first.read().spectrum.index(AnalyzerOption::Smoothing), 1);
         assert!(!first.read().layout.footer_border);
 
         let partial: DisplayPreferences =
