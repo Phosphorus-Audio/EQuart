@@ -375,9 +375,24 @@ fn response_picker_uses_next_slot() {
     }
 
     let handle = find_text(&ctx, &mut editor, 3.7, "Response 2");
-    click(&ctx, &mut editor, 3.8, handle + Vec2::new(0.0, 43.0));
-    let disable = find_text(&ctx, &mut editor, 4.3, "Disable modifier");
-    click(&ctx, &mut editor, 4.4, disable);
+    let menu = handle + Vec2::new(0.0, 43.0);
+    click(&ctx, &mut editor, 3.8, menu);
+    let reset = find_text(&ctx, &mut editor, 4.3, "Reset");
+    click(&ctx, &mut editor, 4.4, reset);
+    let response = &region.responses[1];
+    assert!(response.enabled.value());
+    assert_eq!(
+        response.strength.value(),
+        response.strength.default_plain_value()
+    );
+    assert_eq!(region.responses[0].strength.value(), 0.25);
+    assert!(region.reverse_responses.value());
+
+    let setter = editor.gui.as_ref().unwrap().param_setter();
+    editor.set(&setter, &response.strength, 0.5);
+    click(&ctx, &mut editor, 4.8, menu);
+    let delete = find_text(&ctx, &mut editor, 5.3, "Delete");
+    click(&ctx, &mut editor, 5.4, delete);
     assert!(!region.responses[1].enabled.value());
     assert_eq!(region.responses[1].strength.value(), 0.5);
 

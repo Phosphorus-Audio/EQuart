@@ -20,14 +20,9 @@ impl EquartEditor {
         inner.min.x += HEADER_WIDTH;
 
         let bypassed = dynamic.bypassed.value();
-        let (toggle, remove) = modifier_header(ui, header, index, "DYNAMIC", !bypassed, accent);
+        let action = modifier_header(ui, header, index, "DYNAMIC", !bypassed, accent);
 
-        if toggle {
-            self.set(&setter, &dynamic.bypassed, !bypassed);
-        }
-
-        if remove {
-            self.set(&setter, &dynamic.enabled, false);
+        if self.apply_modifier_action(&setter, action, dynamic, [&dynamic.enabled, &dynamic.bypassed]) {
             return;
         }
 

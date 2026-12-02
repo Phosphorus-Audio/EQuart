@@ -22,14 +22,14 @@ impl EquartEditor {
         let bypassed = harmonic.bypassed.value();
         let accent = self.theme.region[index];
         let header = Rect::from_min_size(rect.min, Vec2::new(HEADER_WIDTH, rect.height()));
-        let (toggle, remove) = modifier_header(ui, header, index, "HARMONIC", !bypassed, accent);
+        let action = modifier_header(ui, header, index, "HARMONIC", !bypassed, accent);
 
-        if toggle {
-            self.set(&setter, &harmonic.bypassed, !bypassed);
-        }
-
-        if remove {
-            self.set(&setter, &harmonic.enabled, false);
+        if self.apply_modifier_action(
+            &setter,
+            action,
+            harmonic.as_ref(),
+            [&harmonic.enabled, &harmonic.bypassed],
+        ) {
             return;
         }
 

@@ -120,14 +120,9 @@ impl EquartEditor {
         let modifier = Modifier::Response(slot);
         let header = Rect::from_min_size(rect.min, Vec2::new(HEADER_WIDTH, rect.height()));
         let active = !param.bypass.value();
-        let (toggle, remove) = modifier_header(ui, header, index, modifier.label(), active, accent);
+        let action = modifier_header(ui, header, index, modifier.label(), active, accent);
 
-        if toggle {
-            self.set(&setter, &param.bypass, active);
-        }
-
-        if remove {
-            self.set(&setter, &param.enabled, false);
+        if self.apply_modifier_action(&setter, action, param.as_ref(), [&param.enabled, &param.bypass]) {
             return;
         }
 

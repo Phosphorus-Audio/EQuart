@@ -368,7 +368,7 @@ impl EquartEditor {
         let res = &region.resonance;
         let bypassed = res.bypassed.value();
         let header = Rect::from_min_size(rect.min, Vec2::new(HEADER_WIDTH, rect.height()));
-        let (toggle, remove) = modifier_header(
+        let action = modifier_header(
             ui,
             header,
             index,
@@ -376,11 +376,7 @@ impl EquartEditor {
             !bypassed,
             self.theme.region[index],
         );
-        if toggle {
-            self.set(&setter, &res.bypassed, !bypassed);
-        }
-        if remove {
-            self.set(&setter, &res.enabled, false);
+        if self.apply_modifier_action(&setter, action, res.as_ref(), [&res.enabled, &res.bypassed]) {
             return;
         }
 
@@ -472,13 +468,13 @@ impl EquartEditor {
         let accent = self.theme.band[index];
         let active = !pitch.bypassed.value();
         let header = Rect::from_min_size(rect.min, Vec2::new(HEADER_WIDTH, rect.height()));
-        let (toggle, remove) =
-            modifier_header(ui, header, index, Modifier::Pitch.label(), active, accent);
-        if toggle {
-            self.set(&setter, &pitch.bypassed, active);
-        }
-        if remove {
-            self.set(&setter, &pitch.enabled, false);
+        let action = modifier_header(ui, header, index, Modifier::Pitch.label(), active, accent);
+        if self.apply_modifier_action(
+            &setter,
+            action,
+            pitch.as_ref(),
+            [&pitch.enabled, &pitch.bypassed],
+        ) {
             return;
         }
 
@@ -715,6 +711,50 @@ pub(super) fn picker_button(
     response.clicked()
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ModifierAction {
+    Toggle,
+    Reset,
+    Delete,
+}
+
+impl EquartEditor {
+    fn apply_modifier_action(
+        &self,
+        setter: &ParamSetter<'_>,
+        action: Option<ModifierAction>,
+        params: &dyn Params,
+        [enabled, bypass]: [&BoolParam; 2],
+    ) -> bool {
+        match action {
+            Some(ModifierAction::Toggle) => self.set(setter, bypass, !bypass.value()),
+            Some(ModifierAction::Delete) => {
+                self.set(setter, enabled, false);
+                return true;
+            }
+            Some(ModifierAction::Reset) => {
+                for (_, param, _) in params.param_map() {
+                    if param == enabled.as_ptr() || param == bypass.as_ptr() {
+                        continue;
+                    }
+
+                    // SAFETY: the editor retains the parameter group for the whole gesture
+                    unsafe {
+                        let default = param.default_normalized_value();
+                        if param.unmodulated_normalized_value() != default {
+                            setter.raw_context.raw_begin_set_parameter(param);
+                            setter.raw_context.raw_set_parameter_normalized(param, default);
+                            setter.raw_context.raw_end_set_parameter(param);
+                        }
+                    }
+                }
+            }
+            None => {}
+        }
+        false
+    }
+}
+
 fn modifier_header(
     ui: &mut egui::Ui,
     rect: Rect,
@@ -722,7 +762,7 @@ fn modifier_header(
     name: &str,
     active: bool,
     accent: Color32,
-) -> (bool, bool) {
+) -> Option<ModifierAction> {
     let painter = ui.painter();
     let text = ui.visuals().text_color();
     let muted = ui.visuals().weak_text_color();
@@ -789,21 +829,34 @@ fn modifier_header(
         Rect::from_center_size(menu_button.rect.center(), Vec2::splat(HEADER_ICON_SIZE)),
         text,
     );
-    let remove = egui::Popup::menu(&menu_button)
+    let action = egui::Popup::menu(&menu_button)
         .frame(menu::card(ui.ctx()))
-        .width(144.0)
+        .width(112.0)
         .show(|ui| {
-            let clicked = menu::row_response(ui, "Disable modifier", None, false, accent)
-                .on_hover_text("Disables this modifier and keeps its saved settings.")
-                .clicked();
-
-            if clicked {
-                ui.close();
+            for (label, action, tooltip) in [
+                (
+                    "Reset",
+                    ModifierAction::Reset,
+                    "Restores the modifier's default settings.",
+                ),
+                (
+                    "Delete",
+                    ModifierAction::Delete,
+                    "Removes the modifier and keeps its saved settings.",
+                ),
+            ] {
+                if menu::row_response(ui, label, None, false, accent)
+                    .on_hover_text(tooltip)
+                    .clicked()
+                {
+                    ui.close();
+                    return Some(action);
+                }
             }
-            clicked
+            None
         })
-        .is_some_and(|response| response.inner);
-    (power.clicked(), remove)
+        .and_then(|response| response.inner);
+    action.or_else(|| power.clicked().then_some(ModifierAction::Toggle))
 }
 
 fn picker_label(modifier: Modifier, response_count: usize) -> Cow<'static, str> {

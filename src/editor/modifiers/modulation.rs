@@ -41,26 +41,19 @@ impl EquartEditor {
         index: usize,
         modifier: Modifier,
         setter: &ParamSetter<'_>,
-        switches: [&BoolParam; 2],
+        (params, switches): (&dyn Params, [&BoolParam; 2]),
     ) -> Option<Rect> {
-        let [enabled, bypass] = switches;
-        let active = !bypass.value();
         let header = Rect::from_min_size(rect.min, Vec2::new(HEADER_WIDTH, rect.height()));
-        let (toggle, remove) = modifier_header(
+        let action = modifier_header(
             ui,
             header,
             index,
             modifier.label(),
-            active,
+            !switches[1].value(),
             self.theme.band[index],
         );
 
-        if toggle {
-            self.set(setter, bypass, active);
-        }
-
-        if remove {
-            self.set(setter, enabled, false);
+        if self.apply_modifier_action(setter, action, params, switches) {
             return None;
         }
 
@@ -80,7 +73,7 @@ impl EquartEditor {
             index,
             Modifier::Mapping,
             &setter,
-            [&mapping.enabled, &mapping.bypass],
+            (mapping.as_ref(), [&mapping.enabled, &mapping.bypass]),
         ) else {
             return;
         };
@@ -214,7 +207,7 @@ impl EquartEditor {
             index,
             Modifier::Lfo,
             &setter,
-            [&params.enabled, &params.bypass],
+            (params.as_ref(), [&params.enabled, &params.bypass]),
         ) else {
             return;
         };

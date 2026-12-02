@@ -66,16 +66,19 @@ impl EquartEditor {
 
         let accent = self.theme.region[index];
         let header = Rect::from_min_size(rect.min, Vec2::new(HEADER_WIDTH, rect.height()));
-        let (toggle, remove) =
-            modifier_header(ui, header, index, "DYNAMICS", !control.bypass, accent);
+        let action = modifier_header(ui, header, index, "DYNAMICS", !control.bypass, accent);
 
-        if toggle {
-            self.set(&setter, &params.bypass, !control.bypass);
+        if self.apply_modifier_action(
+            &setter,
+            action,
+            params.as_ref(),
+            [&params.enabled, &params.bypass],
+        ) {
+            return;
         }
 
-        if remove {
-            self.set(&setter, &params.enabled, false);
-            return;
+        if action == Some(ModifierAction::Reset) {
+            self.params.spectral_transfer_curves.edit(index, Curve::default());
         }
 
         let compact = self.region_dynamics_compact[index];
