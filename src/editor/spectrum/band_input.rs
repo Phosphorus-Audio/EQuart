@@ -109,13 +109,19 @@ pub(super) fn cut_q(param: &FloatParam, from: f32, db_delta: f32, fine: bool) ->
 }
 
 const AUTO_LOW_CUT_HZ: f32 = 35.0;
+const AUTO_LOW_SHELF_HZ: f32 = 100.0;
+const AUTO_HIGH_SHELF_HZ: f32 = 10_000.0;
 const AUTO_HIGH_CUT_HZ: f32 = 15_000.0;
 
-pub(super) fn new_band_kind(hz: f32) -> FilterKind {
+fn new_band_kind(hz: f32) -> FilterKind {
     if hz <= AUTO_LOW_CUT_HZ {
         FilterKind::Highpass
     } else if hz >= AUTO_HIGH_CUT_HZ {
         FilterKind::Lowpass
+    } else if hz <= AUTO_LOW_SHELF_HZ {
+        FilterKind::LowShelf
+    } else if hz >= AUTO_HIGH_SHELF_HZ {
+        FilterKind::HighShelf
     } else {
         FilterKind::Peak
     }
